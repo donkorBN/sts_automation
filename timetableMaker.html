@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Exam Timetable — UG Legon</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#152238;
+    --navy-2:#1f3253;
+    --paper:#F4F5F1;
+    --paper-2:#ffffff;
+    --gold:#C99A2E;
+    --gold-2:#E8C468;
+    --ink:#1a1d24;
+    --ink-soft:#5b6270;
+    --line:#dcdfe2;
+    --red:#B4432E;
+    --mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+    --display: 'Fraunces', Georgia, serif;
+    --body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  @font-face{font-family:'Fraunces';src:local('Georgia');}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(180deg, var(--navy) 0%, var(--navy) 220px, var(--paper) 220px, var(--paper) 100%);
+    font-family:var(--body);
+    color:var(--ink);
+    min-height:100vh;
+    padding-bottom:80px;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px;}
+
+  /* ---------- Header ---------- */
+  header{padding:36px 0 28px;}
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--gold-2);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--gold-2);display:inline-block;}
+  h1{
+    font-family:Georgia, 'Times New Roman', serif;
+    font-weight:700;
+    font-style:italic;
+    color:#fff;
+    font-size:clamp(28px,4.2vw,42px);
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  header p{color:#c3cad9;font-size:15px;max-width:520px;line-height:1.5;margin:0;}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--paper-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:26px;
+    margin-bottom:22px;
+    box-shadow:0 1px 2px rgba(21,34,56,.04);
+  }
+  .card h2{
+    font-family:var(--mono);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--ink-soft);
+    margin:0 0 18px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .card h2 .num{
+    background:var(--navy);color:var(--gold-2);
+    width:20px;height:20px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:11px;
+  }
+
+  /* ---------- Upload ---------- */
+  #dropzone{
+    border:1.5px dashed #b9bfc9;
+    border-radius:6px;
+    padding:36px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  #dropzone:hover, #dropzone.drag{border-color:var(--gold);background:#fbf7ec;}
+  #dropzone strong{display:block;font-size:15px;margin-bottom:4px;}
+  #dropzone span{color:var(--ink-soft);font-size:13px;}
+  #fileInput{display:none;}
+  .status-line{
+    font-family:var(--mono);font-size:12.5px;margin-top:14px;
+    padding:10px 12px;border-radius:4px;background:#f0f4ef;color:#33604a;
+    border:1px solid #cfe3d3; display:none;
+  }
+  .status-line.err{background:#fbeceA;color:var(--red);border-color:#f0c9c0;}
+  .status-line.show{display:block;}
+
+  /* ---------- Search / picker ---------- */
+  #searchWrap{position:relative;}
+  #courseSearch{
+    width:100%;padding:13px 14px;font-size:15px;
+    border:1.5px solid var(--line);border-radius:5px;
+    font-family:var(--body);
+  }
+  #courseSearch:focus{outline:none;border-color:var(--navy-2);}
+  #results{
+    position:absolute;left:0;right:0;top:calc(100% + 6px);
+    background:#fff;border:1px solid var(--line);border-radius:6px;
+    max-height:320px;overflow-y:auto;z-index:10;
+    box-shadow:0 8px 24px rgba(21,34,56,.12);
+    display:none;
+  }
+  #results.show{display:block;}
+  .result-row{
+    padding:11px 14px;cursor:pointer;border-bottom:1px solid #eef0f2;
+    display:flex;justify-content:space-between;gap:10px;align-items:baseline;
+  }
+  .result-row:last-child{border-bottom:none;}
+  .result-row:hover{background:#f7f8fa;}
+  .result-code{font-family:var(--mono);font-weight:600;color:var(--navy-2);font-size:13px;min-width:78px;}
+  .result-title{font-size:13px;color:var(--ink-soft);flex:1;}
+  .result-meta{font-size:11px;color:#9aa1ac;font-family:var(--mono);white-space:nowrap;}
+  .empty-note{color:var(--ink-soft);font-size:13px;padding:6px 2px;}
+
+  /* ---------- Ticket chips (signature element) ---------- */
+  #selected{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px;}
+  .ticket{
+    position:relative;
+    background:var(--navy);
+    color:#fff;
+    border-radius:4px;
+    padding:10px 14px 10px 14px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background-image:
+      radial-gradient(circle at 0 50%, transparent 5px, var(--navy) 5.5px),
+      radial-gradient(circle at 100% 50%, transparent 5px, var(--navy) 5.5px);
+    padding-left:18px;padding-right:14px;
+  }
+  .ticket .code{font-weight:700;color:var(--gold-2);letter-spacing:.02em;}
+  .ticket .rm{
+    background:none;border:none;color:#8b93a5;cursor:pointer;font-size:15px;
+    line-height:1;padding:0 0 0 4px;
+  }
+  .ticket .rm:hover{color:#fff;}
+
+  /* ---------- Printable timetable ---------- */
+  #printable{background:#fff;padding:8px 4px;}
+  .tt-title{
+    font-family:Georgia, serif;font-style:italic;font-weight:700;
+    font-size:22px;color:var(--navy);margin:4px 0 2px;
+  }
+  .tt-sub{font-family:var(--mono);font-size:11px;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase;margin-bottom:18px;}
+  .day-group{margin-bottom:18px;}
+  .day-label{
+    font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;
+    color:#fff;background:var(--navy);display:inline-block;padding:4px 10px;border-radius:3px;margin-bottom:8px;
+  }
+  table.tt{width:100%;border-collapse:collapse;}
+  table.tt th{
+    text-align:left;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--ink-soft);padding:6px 10px;border-bottom:1.5px solid var(--navy);
+  }
+  table.tt td{padding:10px 10px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top;}
+  table.tt tr.clash td{background:#fdf1ee;}
+  .code-cell{font-family:var(--mono);font-weight:700;color:var(--navy-2);white-space:nowrap;}
+  .time-cell{font-family:var(--mono);white-space:nowrap;color:var(--ink-soft);}
+  .clash-tag{
+    display:inline-block;margin-top:3px;font-family:var(--mono);font-size:10px;
+    color:var(--red);background:#fbe4de;padding:2px 6px;border-radius:3px;letter-spacing:.03em;
+  }
+  .mode-tag{font-size:11px;color:var(--ink-soft);}
+
+  /* ---------- Export bar ---------- */
+  .export-bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;}
+  button.action{
+    font-family:var(--body);font-weight:600;font-size:13.5px;
+    padding:11px 18px;border-radius:5px;border:1.5px solid var(--navy);
+    background:var(--navy);color:#fff;cursor:pointer;
+    display:inline-flex;align-items:center;gap:7px;
+    transition:transform .1s, background .15s;
+  }
+  button.action:hover{background:var(--navy-2);}
+  button.action:active{transform:scale(.98);}
+  button.action.ghost{background:transparent;color:var(--navy);}
+  button.action.ghost:hover{background:#eef1f5;}
+  button.action:disabled{opacity:.4;cursor:not-allowed;}
+
+  .empty-state{
+    text-align:center;padding:50px 20px;color:var(--ink-soft);
+  }
+  .empty-state .glyph{font-size:30px;margin-bottom:10px;}
+  .empty-state p{margin:0;font-size:14px;}
+
+  #hiddenExportRoot{position:fixed;left:-9999px;top:0;width:700px;background:#fff;}
+
+  footer{text-align:center;color:#9aa1ac;font-size:12px;padding:30px 0 10px;font-family:var(--mono);}
+  footer a{color:var(--ink-soft);}
+
+  @media (max-width:600px){
+    .card{padding:18px;}
+    header{padding:28px 0 22px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">STS Automation Suite · BetaForge Labs</div>
+    <h1>My Exam Timetable</h1>
+    <p>Upload the master exam timetable once, pick your courses, and get a clean personal schedule — with clash checks — as an image, PDF, or calendar file.</p>
+  </header>
+
+  <div class="card" id="uploadCard">
+    <h2><span class="num">1</span> Master timetable</h2>
+    <div id="dropzone">
+      <strong>Drop the timetable file here, or click to choose</strong>
+      <span>.xlsx from the Academic Affairs office — parsed entirely in your browser, never uploaded anywhere</span>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+    <div class="status-line" id="status"></div>
+  </div>
+
+  <div class="card" id="pickerCard" style="display:none;">
+    <h2><span class="num">2</span> Add your courses</h2>
+    <div id="searchWrap">
+      <input type="text" id="courseSearch" placeholder="Search by course code or title, e.g. DCIT318 or Programming II" autocomplete="off">
+      <div id="results"></div>
+    </div>
+    <div id="selected"></div>
+  </div>
+
+  <div class="card" id="timetableCard" style="display:none;">
+    <h2><span class="num">3</span> Your timetable</h2>
+    <div id="printable"></div>
+    <div class="export-bar">
+      <button class="action" id="btnImage">⬇ Save as image</button>
+      <button class="action" id="btnPdf">⬇ Save as PDF</button>
+      <button class="action ghost" id="btnIcs">📅 Add to calendar (.ics)</button>
+    </div>
+  </div>
+</div>
+
+<div id="hiddenExportRoot"></div>
+
+<footer>Built for students, by students · exam data stays on your device</footer>
+
+<script>
+(function(){
+  const state = { exams: [], selectedCodes: new Set(), codeIndex: new Map() };
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const status = document.getElementById('status');
+  const pickerCard = document.getElementById('pickerCard');
+  const timetableCard = document.getElementById('timetableCard');
+  const courseSearch = document.getElementById('courseSearch');
+  const resultsEl = document.getElementById('results');
+  const selectedEl = document.getElementById('selected');
+  const printable = document.getElementById('printable');
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  ['dragover','dragenter'].forEach(ev => dropzone.addEventListener(ev, e => {e.preventDefault(); dropzone.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, e => {e.preventDefault(); dropzone.classList.remove('drag');}));
+  dropzone.addEventListener('drop', e => { if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+  fileInput.addEventListener('change', e => { if(e.target.files[0]) handleFile(e.target.files[0]); });
+
+  function setStatus(msg, isErr){
+    status.textContent = msg;
+    status.className = 'status-line show' + (isErr ? ' err' : '');
+  }
+
+  function handleFile(file){
+    setStatus('Reading ' + file.name + ' …');
+    const reader = new FileReader();
+    reader.onload = e => {
+      try{
+        const wb = XLSX.read(e.target.result, {type:'array'});
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, {header:1, raw:true, defval:null});
+        const exams = parseTimetable(rows);
+        if(exams.length === 0){
+          setStatus('Could not find any course rows in that file. Check it\'s the full timetable export.', true);
+          return;
+        }
+        state.exams = exams;
+        buildIndex();
+        setStatus('Loaded ' + exams.length + ' exam entries across ' + state.codeIndex.size + ' courses.');
+        pickerCard.style.display = 'block';
+        courseSearch.focus();
+      }catch(err){
+        console.error(err);
+        setStatus('Something went wrong reading that file: ' + err.message, true);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  const DAY_RE = /^(SUNDAY|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY)\s*,\s*(.+)$/i;
+  const TIME_RE = /^\d{1,2}:\d{2}\s*(AM|PM)$/i;
+
+  function parseTimetable(rows){
+    const exams = [];
+    let currentDate = null;
+    let currentTime = null;
+
+    for(const row of rows){
+      if(!row || row.every(c => c === null || c === undefined || c === '')) continue;
+      const a = row[0] != null ? String(row[0]).trim() : '';
+      const b = row[1] != null ? String(row[1]).trim() : '';
+
+      // day/date separator row, e.g. "SATURDAY, AUGUST 29, 2026"
+      if(DAY_RE.test(a) && (row[1] == null)){
+        currentDate = a;
+        currentTime = null;
+        continue;
+      }
+      // repeated header row
+      if(a.toUpperCase() === 'TIME' && b.toUpperCase().includes('COURSE')) continue;
+
+      if(TIME_RE.test(a)) currentTime = a.toUpperCase().replace(/\s+/g,'');
+
+      // data row needs a course code and we must already have a date
+      if(b && currentDate){
+        const title = row[2] != null ? String(row[2]).trim() : '';
+        const accra = Number(row[3]) || 0;
+        const health = Number(row[4]) || 0;
+        const main = Number(row[5]) || 0;
+        const mode = row[6] != null ? String(row[6]).trim() : '';
+        const codes = b.split('/').map(s => s.trim()).filter(Boolean);
+        exams.push({
+          date: currentDate,
+          dateObj: parseDate(currentDate),
+          time: currentTime,
+          rawCodes: b,
+          codes,
+          title,
+          accra, health, main,
+          mode
+        });
+      }
+    }
+    return exams;
+  }
+
+  function parseDate(dayString){
+    // "SATURDAY, AUGUST 29, 2026" -> Date
+    const m = dayString.match(/,\s*(.+)$/);
+    const datePart = m ? m[1].trim() : dayString;
+    const d = new Date(datePart);
+    return isNaN(d) ? null : d;
+  }
+
+  function to24h(timeStr){
+    const m = timeStr.match(/^(\d{1,2}):(\d{2})(AM|PM)$/i);
+    if(!m) return {h:9, m:0};
+    let h = parseInt(m[1],10);
+    const min = parseInt(m[2],10);
+    const ap = m[3].toUpperCase();
+    if(ap === 'PM' && h !== 12) h += 12;
+    if(ap === 'AM' && h === 12) h = 0;
+    return {h, m:min};
+  }
+
+  function buildIndex(){
+    state.codeIndex.clear();
+    for(const exam of state.exams){
+      for(const code of exam.codes){
+        if(!state.codeIndex.has(code)) state.codeIndex.set(code, []);
+        state.codeIndex.get(code).push(exam);
+      }
+    }
+  }
+
+  // ---------- Search ----------
+  courseSearch.addEventListener('input', renderResults);
+  courseSearch.addEventListener('focus', renderResults);
+  document.addEventListener('click', e => {
+    if(!e.target.closest('#searchWrap')) resultsEl.classList.remove('show');
+  });
+
+  function renderResults(){
+    const q = courseSearch.value.trim().toUpperCase();
+    if(q.length < 1){ resultsEl.classList.remove('show'); return; }
+    const seen = new Set();
+    const matches = [];
+    for(const exam of state.exams){
+      for(const code of exam.codes){
+        if(seen.has(code)) continue;
+        if(state.selectedCodes.has(code)) continue;
+        if(code.includes(q) || exam.title.toUpperCase().includes(q)){
+          seen.add(code);
+          matches.push({code, title: exam.title, date: exam.date, time: exam.time});
+        }
+      }
+      if(matches.length >= 30) break;
+    }
+    if(matches.length === 0){
+      resultsEl.innerHTML = '<div class="empty-note">No matching courses found.</div>';
+    } else {
+      resultsEl.innerHTML = matches.slice(0,20).map(m => `
+        <div class="result-row" data-code="${escapeAttr(m.code)}">
+          <span class="result-code">${escapeHtml(m.code)}</span>
+          <span class="result-title">${escapeHtml(m.title)}</span>
+          <span class="result-meta">${escapeHtml(shortDate(m.date))} · ${escapeHtml(m.time||'')}</span>
+        </div>`).join('');
+    }
+    resultsEl.classList.add('show');
+  }
+
+  resultsEl.addEventListener('click', e => {
+    const row = e.target.closest('.result-row');
+    if(!row) return;
+    addCourse(row.dataset.code);
+  });
+
+  function addCourse(code){
+    state.selectedCodes.add(code);
+    courseSearch.value = '';
+    resultsEl.classList.remove('show');
+    renderSelected();
+    renderTimetable();
+  }
+  function removeCourse(code){
+    state.selectedCodes.delete(code);
+    renderSelected();
+    renderTimetable();
+  }
+
+  function renderSelected(){
+    selectedEl.innerHTML = [...state.selectedCodes].map(code => `
+      <div class="ticket">
+        <span class="code">${escapeHtml(code)}</span>
+        <button class="rm" data-code="${escapeAttr(code)}" title="Remove">✕</button>
+      </div>`).join('');
+  }
+  selectedEl.addEventListener('click', e => {
+    const btn = e.target.closest('.rm');
+    if(btn) removeCourse(btn.dataset.code);
+  });
+
+  function shortDate(dateStr){
+    const d = parseDate(dateStr);
+    if(!d) return dateStr;
+    return d.toLocaleDateString('en-GB', {day:'2-digit', month:'short'});
+  }
+
+  // ---------- Timetable render ----------
+  function renderTimetable(){
+    if(state.selectedCodes.size === 0){
+      timetableCard.style.display = 'none';
+      return;
+    }
+    timetableCard.style.display = 'block';
+
+    // gather unique exams for selected codes (a combined-code row belongs once even if two selected codes point to it)
+    const examSet = new Set();
+    for(const code of state.selectedCodes){
+      (state.codeIndex.get(code) || []).forEach(ex => examSet.add(ex));
+    }
+    const myExams = [...examSet].sort((a,b) => {
+      const da = a.dateObj ? a.dateObj.getTime() : 0;
+      const db = b.dateObj ? b.dateObj.getTime() : 0;
+      if(da !== db) return da - db;
+      return (a.time||'').localeCompare(b.time||'');
+    });
+
+    // clash detection: same date + same time across different exams
+    const slotCount = {};
+    myExams.forEach(ex => {
+      const key = ex.date + '|' + ex.time;
+      slotCount[key] = (slotCount[key]||0) + 1;
+    });
+
+    // group by day for display
+    const groups = [];
+    let lastDate = null;
+    for(const ex of myExams){
+      if(ex.date !== lastDate){
+        groups.push({date: ex.date, items: []});
+        lastDate = ex.date;
+      }
+      groups[groups.length-1].items.push(ex);
+    }
+
+    let html = `
+      <div class="tt-title">Personal Exam Schedule</div>
+      <div class="tt-sub">${myExams.length} exam${myExams.length===1?'':'s'} · ${[...state.selectedCodes].join(', ')}</div>
+    `;
+    for(const g of groups){
+      html += `<div class="day-group"><div class="day-label">${escapeHtml(g.date)}</div>
+        <table class="tt"><thead><tr>
+          <th style="width:80px;">Time</th><th style="width:110px;">Code</th><th>Course</th><th style="width:170px;">Mode</th>
+        </tr></thead><tbody>`;
+      for(const ex of g.items){
+        const key = ex.date + '|' + ex.time;
+        const isClash = slotCount[key] > 1;
+        html += `<tr class="${isClash?'clash':''}">
+          <td class="time-cell">${escapeHtml(ex.time||'—')}</td>
+          <td class="code-cell">${escapeHtml(ex.rawCodes)}</td>
+          <td>${escapeHtml(ex.title)}${isClash?'<div class="clash-tag">⚠ CLASHES WITH ANOTHER SELECTED EXAM</div>':''}</td>
+          <td class="mode-tag">${escapeHtml(ex.mode)}</td>
+        </tr>`;
+      }
+      html += `</tbody></table></div>`;
+    }
+    printable.innerHTML = html;
+    state.myExamsCache = myExams;
+  }
+
+  // ---------- Export: image ----------
+  document.getElementById('btnImage').addEventListener('click', () => exportCanvas('png'));
+  document.getElementById('btnPdf').addEventListener('click', () => exportCanvas('pdf'));
+
+  function exportCanvas(kind){
+    const hiddenRoot = document.getElementById('hiddenExportRoot');
+    hiddenRoot.innerHTML = `<div style="padding:28px;">${printable.innerHTML}</div>`;
+    html2canvas(hiddenRoot, {scale:2, backgroundColor:'#ffffff'}).then(canvas => {
+      if(kind === 'png'){
+        const link = document.createElement('a');
+        link.download = 'my-exam-timetable.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } else {
+        const { jsPDF } = window.jspdf;
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({orientation:'p', unit:'pt', format:'a4'});
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const ratio = canvas.width / canvas.height;
+        let w = pageWidth - 40;
+        let h = w / ratio;
+        if(h > pageHeight - 40){ h = pageHeight - 40; w = h * ratio; }
+        pdf.addImage(imgData, 'PNG', 20, 20, w, h);
+        pdf.save('my-exam-timetable.pdf');
+      }
+      hiddenRoot.innerHTML = '';
+    }).catch(err => {
+      console.error(err);
+      alert('Export failed: ' + err.message);
+      hiddenRoot.innerHTML = '';
+    });
+  }
+
+  // ---------- Export: ICS ----------
+  document.getElementById('btnIcs').addEventListener('click', exportIcs);
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function toICSDate(dateObj, h, m){
+    return `${dateObj.getFullYear()}${pad(dateObj.getMonth()+1)}${pad(dateObj.getDate())}T${pad(h)}${pad(m)}00`;
+  }
+
+  function exportIcs(){
+    const myExams = state.myExamsCache || [];
+    if(myExams.length === 0) return;
+    const DURATION_HOURS = 2; // standard UG exam slot; adjust in your calendar app if a specific paper runs longer
+    let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//My Exam Timetable//EN\r\nCALSCALE:GREGORIAN\r\n';
+    myExams.forEach((ex, i) => {
+      if(!ex.dateObj || !ex.time) return;
+      const {h, m} = to24h(ex.time);
+      const start = toICSDate(ex.dateObj, h, m);
+      const endDate = new Date(ex.dateObj);
+      const endHour = h + DURATION_HOURS;
+      const end = toICSDate(endDate, endHour, m);
+      const uid = `exam-${i}-${ex.dateObj.getTime()}@my-exam-timetable`;
+      ics += 'BEGIN:VEVENT\r\n';
+      ics += `UID:${uid}\r\n`;
+      ics += `DTSTAMP:${toICSDate(new Date(),0,0)}\r\n`;
+      ics += `DTSTART:${start}\r\n`;
+      ics += `DTEND:${end}\r\n`;
+      ics += `SUMMARY:${icsEscape(ex.rawCodes + ' — ' + ex.title)}\r\n`;
+      ics += `DESCRIPTION:${icsEscape(ex.mode || '')}\r\n`;
+      ics += 'BEGIN:VALARM\r\nTRIGGER:-PT2H\r\nACTION:DISPLAY\r\nDESCRIPTION:Exam reminder\r\nEND:VALARM\r\n';
+      ics += 'END:VEVENT\r\n';
+    });
+    ics += 'END:VCALENDAR\r\n';
+    const blob = new Blob([ics], {type:'text/calendar'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'my-exam-timetable.ics';
+    link.click();
+  }
+
+  function icsEscape(str){
+    return String(str).replace(/[\\,;]/g, m => '\\'+m).replace(/\n/g,'\\n');
+  }
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function escapeAttr(str){ return escapeHtml(str); }
+
+})();
+</script>
+</body>
+</html>
